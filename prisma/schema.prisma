@@ -1,0 +1,45 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum YearType {
+  TWO_YEAR
+  FOUR_YEAR
+}
+
+model Participant {
+  id         String    @id @default(cuid())
+  fullName   String
+  sapMailId  String    @unique
+  yearType   YearType
+  groupId    String?
+  group      Group?    @relation(fields: [groupId], references: [id])
+  attendedAt DateTime  @default(now())
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([yearType])
+  @@index([groupId])
+}
+
+model Group {
+  id           String        @id @default(cuid())
+  groupNumber  Int
+  yearType     YearType
+  participants Participant[]
+  createdAt    DateTime      @default(now())
+
+  @@unique([groupNumber, yearType])
+  @@index([yearType])
+}
+
+model Admin {
+  id        String   @id @default(cuid())
+  username  String   @unique
+  password  String
+  createdAt DateTime @default(now())
+}
