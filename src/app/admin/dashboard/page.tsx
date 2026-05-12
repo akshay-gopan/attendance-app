@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import toast from 'react-hot-toast'
 import {
   Users, UserCheck, LayoutGrid, LogOut,
-  RefreshCw, Search, ChevronDown, ChevronRight, ShieldCheck, Download,
+  RefreshCw, Search, ChevronDown, ChevronRight, ShieldCheck, Download, Trash2, AlertTriangle, Eye, EyeOff,
 } from 'lucide-react'
 
 interface Participant {
@@ -44,6 +44,10 @@ export default function AdminDashboard() {
   const [search, setSearch] = useState('')
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set())
   const [allParticipants, setAllParticipants] = useState<Participant[]>([])
+  const [showResetModal, setShowResetModal] = useState(false)
+  const [resetPassword, setResetPassword] = useState('')
+  const [resetLoading, setResetLoading] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
 
   const fetchData = useCallback(async () => {
     setLoading(true)
@@ -74,6 +78,30 @@ export default function AdminDashboard() {
   async function handleLogout() {
     await fetch('/api/logout', { method: 'POST' })
     router.replace('/admin')
+  }
+
+  async function handleReset() {
+    setResetLoading(true)
+    try {
+      const res = await fetch('/api/admin/reset', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: resetPassword }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        toast.error(data.error || 'Failed to clear data')
+        return
+      }
+      toast.success('All data cleared successfully')
+      setShowResetModal(false)
+      setResetPassword('')
+      fetchData()
+    } catch {
+      toast.error('Failed to clear data')
+    } finally {
+      setResetLoading(false)
+    }
   }
 
   async function handleExport() {
@@ -133,6 +161,14 @@ export default function AdminDashboard() {
             title="Refresh"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+          <button
+            onClick={() => { setShowResetModal(true); setResetPassword('') }}
+            className="flex items-center gap-1.5 text-sm text-slate-500 hover:text-red-600 px-3 py-2 rounded-lg hover:bg-red-50 transition"
+            title="Clear all data"
+          >
+            <Trash2 className="w-4 h-4" />
+            Clear Data
           </button>
           <button
             onClick={handleExport}
@@ -310,6 +346,72 @@ export default function AdminDashboard() {
           </div>
         </div>
       </div>
+
+      {/* Reset confirmation modal */}
+      {showResetModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md mx-4 p-6 space-y-5">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-red-100 flex items-center justify-center flex-shrink-0">
+                <AlertTriangle className="w-5 h-5 text-red-600" />
+              </div>
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">Clear All Data</h2>
+                <p className="text-sm text-slate-500">This action cannot be undone</p>
+              </div>
+            </div>
+
+            <p className="text-sm text-slate-600 bg-red-50 border border-red-100 rounded-xl p-3">
+              This will permanently delete <span className="font-semibold text-red-700">all participants and groups</span> from the database. The admin account will not be affected.
+            </p>
+
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium text-slate-700">
+                Enter your admin password to confirm
+              </label>
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  value={resetPassword}
+                  onChange={(e) => setResetPassword(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && resetPassword && handleReset()}
+                  placeholder="Password"
+                  className="w-full pr-10 pl-3 py-2.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-400"
+                  autoFocus
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <div className="flex gap-3 pt-1">
+              <button
+                onClick={() => { setShowResetModal(false); setResetPassword('') }}
+                className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50 transition"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleReset}
+                disabled={!resetPassword || resetLoading}
+                className="flex-1 px-4 py-2.5 rounded-xl bg-red-600 text-white text-sm font-medium hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center justify-center gap-2"
+              >
+                {resetLoading ? (
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Trash2 className="w-4 h-4" />
+                )}
+                {resetLoading ? 'Clearing…' : 'Clear All Data'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
